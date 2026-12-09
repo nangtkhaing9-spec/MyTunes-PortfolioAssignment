@@ -1,220 +1,172 @@
 package gui;
 
-import BLL.SongManager;
-import BE.Song;
+import be.Song;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+
 import java.io.File;
-import java.util.Optional;
 
 public class SongController {
 
-    @FXML private TableView<Song> songTable;
-    @FXML private TableColumn<Song, String> songTitleCol;
-    @FXML private TableColumn<Song, String> songArtistCol;
-    @FXML private TableColumn<Song, String> songGenreCol;
-    @FXML private TableColumn<Song, String> songTimeCol;
-    @FXML private TextField filterTextField;
+    @FXML private BorderPane dialogRoot;
+    @FXML private Label headerLabel;
+    @FXML private TextField titleField;
+    @FXML private TextField artistField;
+    @FXML private ComboBox<String> categoryComboBox;
+    @FXML private TextField timeField;
+    @FXML private TextField filePathField;
 
-    private final SongManager songManager = new SongManager();
-    private final ObservableList<Song> songList = FXCollections.observableArrayList();
+
+    private Song editingSong;
+    private Song resultSong;
+    private boolean saved = false;
 
     @FXML
+    // Initializes the category ComboBox and selects the first category by default.
     public void initialize() {
-        songTitleCol.setCellValueFactory(new PropertyValueFactory<>("title"));
-        songArtistCol.setCellValueFactory(new PropertyValueFactory<>("artist"));
-        songGenreCol.setCellValueFactory(new PropertyValueFactory<>("genre"));
-        songTimeCol.setCellValueFactory(new PropertyValueFactory<>("formattedTime"));
-
-        loadSongs();
-        setupSearchFilter();
+        categoryComboBox.setItems(FXCollections.observableArrayList(
+                "Pop", "Rock", "Rap", "Classical"
+        ));
+        categoryComboBox.getSelectionModel().selectFirst();
     }
 
-    public SongController(TableView<Song> songTable,
-                          TableColumn<Song, String> titleCol,
-                          TableColumn<Song, String> artistCol,
-                          TableColumn<Song, String> genreCol,
-                          TableColumn<Song, String> timeCol,
-                          TextField filterTextField,
-                          SongManager songManager,
-                          ObservableList<Song> songList) {
-        this.songTable = songTable;
-    }
-
-    public void loadSongs() {
-        try {
-            songList.setAll(songManager.getAllSongs());
-        } catch (Exception e) {
-            e.printStackTrace();
+    // Loads existing song information into the form when editing.
+    // If the song is null, the form is used to create a new song.
+    public void setSong(Song song) {
+        this.editingSong = song;
+        if (song != null) {
+            headerLabel.setText("Edit song");
+            titleField.setText(song.getTitle());
+            artistField.setText(song.getArtist());
+            categoryComboBox.setValue(song.getCategory());
+            timeField.setText(song.getFormattedTime());
+            filePathField.setText(song.getFilePath());
+        } else {
+            headerLabel.setText("New song");
         }
     }
 
-    public Song getSelectedSong() {
-        return songTable.getSelectionModel().getSelectedItem();
+    // Returns whether the user successfully saved the song.
+    public boolean isSaved() {
+        return saved;
     }
 
-    public Song getSelectedOrFirstSong() {
-        Song selected = getSelectedSong();
-        if (selected == null && !songList.isEmpty()) {
-            songTable.getSelectionModel().selectFirst();
-            selected = getSelectedSong();
-        }
-        return selected;
+    // Returns the new or updated Song object to MainController.
+    public Song getResultSong() {
+        return resultSong;
     }
 
-    private void setupSearchFilter() {
-        FilteredList<Song> filteredData = new FilteredList<>(songList, b -> true);
+    // Opens a file chooser, loads the selected audio file,
+    // and automatically gets its duration.
+    @FXML
+    private void onBtnChooseFile() {
+        FileChooser chooser = new FileChooser();
 
-        filterTextField.textProperty().addListener((observable, oldValue, newValue) -> {
-            filteredData.setPredicate(song -> {
-                if (newValue == null || newValue.isEmpty()) return true;
-                String lowerCaseFilter = newValue.toLowerCase();
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Audio Files", "*.mp3", "*.wav", "*.m4a")
+        );
 
-                return song.getTitle().toLowerCase().contains(lowerCaseFilter)
-                        || song.getArtist().toLowerCase().contains(lowerCaseFilter)
-                        || (song.getGenre() != null && song.getGenre().toLowerCase().contains(lowerCaseFilter));
+        File file = chooser.showOpenDialog(dialogRoot.getScene().getWindow());
+
+        if (file != null) {
+            filePathField.setText(file.getAbsolutePath());
+
+            Media media = new Media(file.toURI().toString());
+            MediaPlayer player = new MediaPlayer(media);
+
+            player.setOnReady(() -> {
+                int seconds = (int) media.getDuration().toSeconds();
+
+                int minutes = seconds / 60;
+                int remainingSeconds = seconds % 60;
+
+                timeField.setText(String.format("%d:%02d", minutes, remainingSeconds));
+
+                player.dispose();
             });
-        });
-
-        SortedList<Song> sortedData = new SortedList<>(filteredData);
-        sortedData.comparatorProperty().bind(songTable.comparatorProperty());
-        songTable.setItems(sortedData);
-    }
-
-    @FXML
-    private void handleNewSong() {
-        showSongDialog(null);
-    }
-
-    @FXML
-    private void handleEditSong() {
-        Song selected = getSelectedSong();
-        if (selected != null) {
-            showSongDialog(selected);
         }
     }
-
     @FXML
-    private void handleDeleteSong() {
-        Song selected = getSelectedSong();
-        if (selected != null) {
-            try {
-                songManager.removeSong(selected.getId());
-                loadSongs();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
+    private void onBtnCancel() {
+        saved = false;
+        closeDialog();
     }
 
-    private void showSongDialog(Song existingSong) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle(existingSong == null ? "New Song" : "Edit Song");
-
-        ButtonType saveButtonType = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, saveButtonType);
-
-        TextField titleField = new TextField(existingSong != null ? existingSong.getTitle() : "");
-        titleField.setPrefWidth(250);
-        TextField artistField = new TextField(existingSong != null ? existingSong.getArtist() : "Unknown Artist");
-        TextField genreField = new TextField(existingSong != null ? existingSong.getGenre() : "Pop");
-        TextField timeField = new TextField(existingSong != null ? existingSong.getFormattedTime() : "");
-        timeField.setPrefWidth(80);
-        TextField fileField = new TextField(existingSong != null ? existingSong.getFilePath() : "");
-        fileField.setPromptText("Path");
-        fileField.setPrefWidth(190);
-
-        Button chooseBtn = new Button("Choose");
-        chooseBtn.setOnAction(e -> {
-            FileChooser chooser = new FileChooser();
-            chooser.setTitle("Select Audio File");
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Audio Files", "*.mp3", "*.wav", "*.m4a"));
-            File file = chooser.showOpenDialog(dialog.getDialogPane().getScene().getWindow());
-            if (file != null) {
-                fileField.setText(file.getAbsolutePath());
-                if (titleField.getText().isEmpty()) {
-                    titleField.setText(file.getName().replaceFirst("[.][^.]+$", ""));
-                }
-                Media media = new Media(file.toURI().toString());
-                MediaPlayer tempPlayer = new MediaPlayer(media);
-                tempPlayer.setOnReady(() -> {
-                    int totalSec = (int) Math.round(media.getDuration().toSeconds());
-                    timeField.setText(String.format("%d:%02d", totalSec / 60, totalSec % 60));
-                    tempPlayer.dispose();
-                });
-            }
-        });
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(12);
-        grid.setPadding(new Insets(20, 20, 10, 20));
-        grid.add(new Label("Title:"), 0, 0);
-        grid.add(titleField, 1, 0);
-        grid.add(new Label("Artist:"), 0, 1);
-        grid.add(artistField, 1, 1);
-        grid.add(new Label("Genre:"), 0, 2);
-        grid.add(genreField, 1, 2);
-        grid.add(new Label("Time:"), 0, 3);
-        grid.add(timeField, 1, 3);
-        grid.add(new Label("File:"), 0, 4);
-        grid.add(new HBox(8, fileField, chooseBtn), 1, 4);
-
-        dialog.getDialogPane().setContent(grid);
-
-        Optional<ButtonType> result = dialog.showAndWait();
-        if (result.isPresent() && result.get() == saveButtonType) {
-            try {
-                int durationSeconds = parseTimeToSeconds(timeField.getText());
-
-                if (existingSong == null) {
-                    songManager.addSong(
-                            titleField.getText(),
-                            artistField.getText(),
-                            genreField.getText(),
-                            durationSeconds,
-                            fileField.getText()
-                    );
-                } else {
-                    Song updated = new Song(
-                            existingSong.getId(),
-                            titleField.getText(),
-                            artistField.getText(),
-                            genreField.getText(),
-                            durationSeconds,
-                            fileField.getText()
-                    );
-                    songManager.updateSong(updated);
-                }
-                loadSongs();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+    // Validates user input, creates a Song object,
+    // and marks the operation as saved.
+    @FXML
+    private void onBtnSave() {
+        String title = titleField.getText().trim();
+        String artist = artistField.getText().trim();
+        if (title.isEmpty()) {
+            showError("Please enter a song title.");
+            return;
         }
-    }
 
-    private int parseTimeToSeconds(String timeText) {
-        if (timeText == null || timeText.trim().isEmpty()) return 180;
-        String trimmed = timeText.trim();
+        if (artist.isEmpty()) {
+            showError("Please enter an artist name.");
+            return;
+        }
+        String category = categoryComboBox.getValue() != null ? categoryComboBox.getValue() : "Other";
+
+        int durationSeconds;
+
         try {
-            if (trimmed.contains(":")) {
-                String[] parts = trimmed.split(":");
-                return (Integer.parseInt(parts[0]) * 60) + Integer.parseInt(parts[1]);
+            durationSeconds = parseTimeToSeconds(timeField.getText().trim());
+            if (durationSeconds <= 0) {
+                showError("Invalid audio duration.");
+                return;
             }
-            return Integer.parseInt(trimmed);
-        } catch (NumberFormatException e) {
-            return 180;
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage());
+            return;
         }
+        // Continue only if validation is successful
+        String filePath = filePathField.getText().trim();
+        // Keeps the original ID when editing; new songs start with ID 0.
+        int id = editingSong != null ? editingSong.getId() : 0;
+        resultSong = new Song(id, title, artist, category, durationSeconds, filePath);
+        saved = true;
+        closeDialog();
+    }
+
+    // Displays an error message when the user's input is invalid.
+    private void showError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Input Error");
+        alert.setHeaderText("Invalid Information");
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    // Converts duration from mm:ss format into total seconds.
+    private int parseTimeToSeconds(String formatted) {
+        if (formatted == null || formatted.isBlank()) return 0;
+        String[] parts = formatted.split(":");
+        try {
+            if (parts.length == 2) {
+                int minutes = Integer.parseInt(parts[0].trim());
+                int seconds = Integer.parseInt(parts[1].trim());
+                return (minutes * 60) + seconds;
+            }
+            return Integer.parseInt(formatted.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void closeDialog() {
+        Stage stage = (Stage) dialogRoot.getScene().getWindow();
+        stage.close();
     }
 }

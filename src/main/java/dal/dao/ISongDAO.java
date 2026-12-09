@@ -1,5 +1,5 @@
-package DAL.DAO;
-import BE.Song;
+package dal.dao;
+import be.Song;
 import java.sql.SQLException;
 import java.util.List;
 

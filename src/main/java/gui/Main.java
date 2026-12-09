@@ -9,7 +9,7 @@ public class Main extends Application {
     @Override
     public void start(Stage primaryStage) throws Exception {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/dk/sea/gui/MainView.fxml"));
-        primaryStage.setScene(new Scene(loader.load(), 1000, 650));
+        primaryStage.setScene(new Scene(loader.load(), 1280, 760));
         primaryStage.setTitle("MyTunes");
         primaryStage.show();
     }

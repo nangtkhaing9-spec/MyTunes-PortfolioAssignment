@@ -1,4 +1,4 @@
-package DAL;
+package dal;
 
 import java.sql.Connection;
 import com.microsoft.sqlserver.jdbc.SQLServerDataSource;
@@ -13,7 +13,7 @@ public class DBConnector {
     {
         ds = new SQLServerDataSource();
         ds.setServerName("10.176.111.34");
-        ds.setDatabaseName("MyTune26");
+        ds.setDatabaseName("CS2026b_e_19_MT");
         ds.setPortNumber(1433);
         ds.setUser("CS2026b_e_19");
         ds.setPassword("CS2026bE19#26");
