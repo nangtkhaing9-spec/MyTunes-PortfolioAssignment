@@ -2,15 +2,8 @@ package bll;
 import dal.dao.ISongDAO;
 import dal.dao.SongDAO;
 import be.Song;
-import javafx.scene.media.Media;
-import javafx.scene.media.MediaPlayer;
-
-import java.io.File;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 
 public class SongManager {
